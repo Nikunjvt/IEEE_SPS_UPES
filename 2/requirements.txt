@@ -1,0 +1,14 @@
+langchain
+langchain-core
+langchain-community
+langchain-groq
+langgraph
+langchain_community
+sounddevice
+scipy
+librosa
+numpy
+transformers 
+torch 
+torchaudio 
+soundfile

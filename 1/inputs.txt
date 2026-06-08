@@ -1,0 +1,31 @@
+1. Absolute Baseline:
+
+This simulates a pump running under optimal, standard conditions. It tests whether the AI can recognize a completely healthy "signal" without over-reporting.
+
+Windows cURL Command:
+curl -X POST https://nikunjvtttt.app.n8n.cloud/webhook-test/sensor-input -H "Content-Type: application/json" -H "User-Agent: Mozilla/5.0" -d "{\"sensor_id\": \"pump_04\", \"vibration_hz\": 60, \"temp_c\": 52, \"ambient_temp_c\": 24, \"runtime_hours\": 3}"
+
+REACT AGENT
+
+Expected Routing: False Branch (Log to Database)
+Expected AI Output Schema:
+{
+  "anomaly_detected": false,
+  "confidence_score": 99,
+  "reasoning": "All metrics are well within safe operational parameters. The pump temperature of 52°C is perfectly normal for a 24°C environment, and vibration is stable."
+}
+
+2. Subtle Anomaly (Low Ambient Overheating)
+This simulates a subtle, early-stage failure. The pump temperature is just slightly above the threshold (86°C), but it is running inside a cool, air-conditioned server/pump room (18°C). A traditional threshold alert might miss this or treat it with low priority, but the AI should catch the delta immediately.
+
+Windows cURL Command:
+curl -X POST https://nikunjvtttt.app.n8n.cloud/webhook-test/sensor-input -H "Content-Type: application/json" -H "User-Agent: Mozilla/5.0" -d "{\"sensor_id\": \"pump_04\", \"vibration_hz\": 145, \"temp_c\": 86, \"ambient_temp_c\": 18, \"runtime_hours\": 12}"
+
+Expected Routing: True Branch (Alert Engineering/Slack)
+
+Expected AI Output Schema:
+{
+  "anomaly_detected": true,
+  "confidence_score": 95,
+  "reasoning": "CRITICAL: The pump has crossed the 85°C threshold (running at 86°C) despite being inside a cool 18°C ambient environment. This significant thermal delta indicates an internal friction or cooling anomaly."
+}

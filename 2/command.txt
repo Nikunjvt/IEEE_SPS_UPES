@@ -1,0 +1,1 @@
+uv run deepfake_audio_agent.py --file test_audio.wav --api-key gsk_xxx

@@ -1,0 +1,224 @@
+{
+  "name": "1. Signal Anomaly Reporter (Basic LLM Chain)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sensor-input",
+        "options": {}
+      },
+      "id": "e8474295-170e-461d-8aa9-f15ea99cc213",
+      "name": "Sensor Input (Webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        -1456,
+        496
+      ],
+      "webhookId": "560ae1e2-ace6-4b49-adb5-10f5f6d1aa06"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an industrial signal analyst. Review this incoming sensor data:\n- Pump ID: {{ $('Sensor Input (Webhook)').item.json.body.sensor_id }}\n- Vibration: {{ $('Sensor Input (Webhook)').item.json.body.vibration_hz }} Hz\n- Pump Temp: {{ $('Sensor Input (Webhook)').item.json.body.temp_c }}°C\n- Ambient Temp: {{ $('Sensor Input (Webhook)').item.json.body.ambient_temp_c }}°C\n\nSTRICT LOGIC EVALUATION MATRIX (Follow this exactly):\n- CASE 1: If Pump Temp is around 85°C AND Ambient Temp is hot (above 35°C), the motor is running hot safely due to the warm ambient environment. anomaly_detected MUST BE false.\n- CASE 2: If Pump Temp is 85°C or higher AND Ambient Temp is cool (below 35°C), the pump is overheating abnormally. anomaly_detected MUST BE true.\n\nEvaluate the incoming data against the matrix above and classify it accurately using the structured output format.",
+        "hasOutputParser": true
+      },
+      "id": "c7149774-cd8c-4b18-baba-a660db77c46f",
+      "name": "Basic LLM Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        -1184,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "5f54a681-fed8-41d2-a3eb-cc0f48d96bec",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1,
+      "position": [
+        -1296,
+        704
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "SjEi0UGxPLgS7Jb3",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"anomaly_detected\": {\n      \"type\": \"boolean\"\n    },\n    \"confidence_score\": {\n      \"type\": \"number\"\n    },\n    \"reasoning\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\"anomaly_detected\", \"confidence_score\", \"reasoning\"]\n}"
+      },
+      "id": "70901af4-8d70-4d34-a0c8-0a90f08c4261",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        -1088,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.output.anomaly_detected }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "65895f83-3e4e-4630-9103-b4e3d17ab10b",
+      "name": "Is Anomaly?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -928,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0B76V255EK",
+          "mode": "list",
+          "cachedResultName": "all-signal-processing"
+        },
+        "text": "=🚨 CRITICAL ANOMALY DETECTED\n\nReason: {{ $json.output.reasoning }}\nConfidence: {{ $json.output.confidence_score }}%",
+        "otherOptions": {}
+      },
+      "id": "0f666cfd-aa91-4dab-9e5c-7ad06af61a4b",
+      "name": "Alert Engineering (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [
+        -688,
+        384
+      ],
+      "webhookId": "3e8c9457-1804-4018-ae2b-ba3fcb5e6c4b",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "A9BXi5p4cJ3uE7vA",
+          "name": "Slack OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "status",
+              "value": "Logged - All normal"
+            },
+            {
+              "name": "reasoning",
+              "value": "={{ $json.output.reasoning }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3b1d6760-1a1d-4721-b9c4-2248d2886c11",
+      "name": "Log to Database",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        -688,
+        592
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Sensor Input (Webhook)": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Is Anomaly?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Anomaly?": {
+      "main": [
+        [
+          {
+            "node": "Alert Engineering (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log to Database",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "5bda88bb-efdd-4c96-b852-3dcd56d7a4bb",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c1b121eaf25f3b9f2d1f06d9219570dce517a4990fa22ee1c3aedfa89a3f745e"
+  },
+  "id": "CIQtus0rfXUTPZaf",
+  "tags": []
+}
